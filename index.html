@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Easy Receipt Maker</title>
+    
+    <!-- PDF Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Alkatra&family=Anek+Bangla:wght@400;600&family=Baloo+Da+2:wght@400;700&family=Galada&family=Hind+Siliguri:wght@400;600;700&family=Mina&family=Noto+Sans+Bengali:wght@400;700&family=Tiro+Bangla:ital@0;1&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3f37c9;
+            --bg-color: #f0f2f5;
+            --text-color: #2b2d42;
+            --card-bg: #ffffff;
+            --selected-font: 'Hind Siliguri', sans-serif;
+        }
+
+        * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 0;
+            color: var(--text-color);
+            padding-bottom: 100px;
+        }
+
+        /* ===== Header ===== */
+        .app-header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 15px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .app-header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+
+        /* ===== Container ===== */
+        .settings-container {
+            padding: 15px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #4361ee;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+        }
+
+        /* Input Fields */
+        .input-group { margin-bottom: 12px; }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #555; }
+        
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            background: #fafafa;
+        }
+        input:focus { border-color: var(--primary-color); background: #fff; }
+
+        /* Design Grid */
+        .design-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+            gap: 8px;
+        }
+        .design-option {
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+            background: #fff;
+        }
+        .design-option.active {
+            border-color: var(--primary-color);
+            background-color: #eef2ff;
+            color: var(--primary-color);
+        }
+
+        /* ===== PREVIEW AREA (The Fix) ===== */
+        .preview-wrapper {
+            background: #555;
+            padding: 20px 0; /* Top/Bottom padding only */
+            margin-top: 20px;
+            border-radius: 8px;
+            overflow: hidden; /* Hides scrollbars, we scale instead */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            position: relative;
+            min-height: 400px; /* Placeholder height */
+        }
+        
+        /* EXACT A4 DIMENSIONS IN PIXELS (96 DPI) */
+        /* Width: 794px, Height: 1123px */
+        #pdf-container {
+            background: white;
+            width: 794px;  
+            height: 1122px; 
+            padding: 30px; /* Standard padding inside paper */
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            font-family: var(--selected-font);
+            transform-origin: top center; /* Scales from top */
+            margin: 0 auto;
+            overflow: hidden; /* Prevents overflow content causing blank pages */
+        }
+
+        /* ===== PDF CONTENTS ===== */
+        .grid-container { 
+            display: grid; 
+            width: 100%; 
+            height: 100%; 
+        }
+        
+        /* Grids */
+        .col-2 { grid-template-columns: 1fr 1fr; gap: 20px; }
+        .col-3 { grid-template-columns: repeat(3, 1fr); gap: 15px; }
+        .rows-7 { grid-template-rows: repeat(7, 1fr); gap: 10px; }
+        .rows-8 { grid-template-rows: repeat(8, 1fr); gap: 8px; }
+
+        .ticket {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background: #fff;
+            padding: 5px 8px;
+            position: relative;
+            height: 100%;
+        }
+
+        /* Typography */
+        .header { text-align: center; font-weight: 700; white-space: nowrap; overflow: hidden; font-size: 16px; margin-bottom: 2px; }
+        .row { display: flex; align-items: center; margin: 2px 0; }
+        .label { font-weight: 600; margin-right: 5px; white-space: nowrap; font-size: 13px; }
+        .value-line { flex-grow: 1; border-bottom: 1px dotted #000; height: 16px; }
+        .date-row { display: flex; justify-content: space-between; align-items: center; }
+        .day-box { font-weight: 700; padding: 2px 6px; min-width: 50px; text-align: center; font-size: 12px; }
+        .footer { text-align: center; font-size: 11px; margin-top: 2px; }
+
+        /* ===== DESIGNS ===== */
+        /* Classic */
+        .design-classic .ticket { border: 2px solid #000; border-radius: 6px; }
+        .design-classic .header { border-bottom: 1px solid #000; }
+        .design-classic .day-box { border: 1px solid #000; border-radius: 4px; }
+        
+        /* Modern */
+        .design-modern .ticket { border: 1px solid #444; border-radius: 4px; padding: 0; }
+        .design-modern .header { background: #333; color: #fff; padding: 4px; }
+        .design-modern .ticket > div:not(.header) { padding: 0 6px; }
+        .design-modern .day-box { background: #333; color: white; border-radius: 10px; }
+
+        /* Minimal */
+        .design-minimal .ticket { border-left: 1px solid #999; border-right: 1px solid #999; }
+        .design-minimal .header { border-bottom: 2px solid #000; text-transform: uppercase; }
+        .design-minimal .day-box { border-bottom: 2px solid #000; }
+
+        /* Gradient */
+        .design-gradient .ticket { border: 1px solid #ddd; border-radius: 8px; padding: 0; overflow: hidden; }
+        .design-gradient .header { background: linear-gradient(90deg, #4361ee, #3a0ca3); color: white; padding: 5px; }
+        .design-gradient .ticket > div:not(.header) { padding: 0 8px; }
+        .design-gradient .day-box { background: #eef2ff; color: #4361ee; border: 1px solid #4361ee; border-radius: 4px; }
+
+        /* Luxury */
+        .design-luxury .ticket { border: 3px double #000; }
+        .design-luxury .header { text-decoration: underline; font-family: 'Playfair Display', serif; }
+        .design-luxury .day-box { border: 1px solid #000; border-radius: 50%; width: 40px; }
+
+        /* Floating Button */
+        .fab-container {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: white;
+            padding: 15px;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: center;
+        }
+        .btn-download {
+            background: linear-gradient(135deg, #4361ee, #3f37c9);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: 700;
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <h1>রসিদ মেকার<small style="font-size:12px;opacity:0.8">Fixed</small></h1>
+        <i class="fas fa-print"></i>
+    </header>
+
+    <div class="settings-container">
+        
+        <!-- Input Section -->
+        <div class="card">
+            <div class="card-title">তথ্য প্রদান করুন</div>
+            <input type="text" id="orgName" placeholder="প্রতিষ্ঠানের নাম (এটি ফাইলের নাম হবে)" class="input-group" oninput="updatePreview()">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;" class="input-group">
+                <input type="text" id="mobile" placeholder="মোবাইল নাম্বার" oninput="updatePreview()">
+                <input type="text" id="manager" placeholder="ম্যানেজার" oninput="updatePreview()">
+            </div>
+            <input type="date" id="startDate" onchange="updatePreview()">
+        </div>
+
+        <!-- Settings -->
+        <div class="card">
+            <div class="card-title">সেটিংস</div>
+            <div class="input-group">
+                <select id="layoutSelector" onchange="updatePreview()">
+                    <option value="2-7">২ কলাম (১৪ কপি)</option>
+                    <option value="3-7" selected>৩ কলাম (২১ কপি)</option>
+                    <option value="2-8">২ কলাম (১৬ কপি)</option>
+                    <option value="3-8">৩ কলাম (২৪ কপি)</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <select id="fontSelector" onchange="updatePreview()">
+                    <option value="'Hind Siliguri', sans-serif">Hind Siliguri (Default)</option>
+                    <option value="'Tiro Bangla', serif">Tiro Bangla (Official)</option>
+                    <option value="'Galada', cursive">Galada (Handwriting)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Designs -->
+        <div class="card">
+            <div class="card-title">ডিজাইন</div>
+            <div class="design-grid">
+                <div class="design-option active" onclick="setDesign('design-classic', this)">Classic</div>
+                <div class="design-option" onclick="setDesign('design-modern', this)">Modern</div>
+                <div class="design-option" onclick="setDesign('design-minimal', this)">Minimal</div>
+                <div class="design-option" onclick="setDesign('design-gradient', this)">Gradient</div>
+                <div class="design-option" onclick="setDesign('design-luxury', this)">Luxury</div>
+            </div>
+        </div>
+
+        <!-- Preview -->
+        <div style="text-align:center; color:#666; font-size:12px;">প্রিভিউ (অটোমেটিক অ্যাডজাস্টেড)</div>
+        <div class="preview-wrapper" id="previewWrapper">
+            <div id="pdf-container">
+                <div id="ticketGrid" class="grid-container design-classic">
+                    <!-- Content -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="fab-container">
+        <button class="btn-download" onclick="generatePDF()">
+            <i class="fas fa-file-pdf"></i> ডাউনলোড পিডিএফ
+        </button>
+    </div>
+
+    <script>
+        // Global Variables
+        let currentDesign = 'design-classic';
+        const fixedDays = ["শনিবার", "রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার"];
+        const pdfContainer = document.getElementById('pdf-container');
+        const wrapper = document.getElementById('previewWrapper');
+
+        // 1. Auto Scale Logic for Preview (Fixes Issue #1)
+        function scalePreview() {
+            const screenWidth = wrapper.clientWidth;
+            const pdfWidth = 794; // Fixed A4 pixel width
+            
+            // Calculate scale ratio (add padding buffer)
+            let scale = (screenWidth - 20) / pdfWidth; 
+            if (scale > 1) scale = 1; // Don't scale up on large screens
+
+            // Apply Scale
+            pdfContainer.style.transform = `scale(${scale})`;
+            
+            // Adjust wrapper height so content isn't cut off or has huge gaps
+            wrapper.style.height = `${(1122 * scale) + 40}px`;
+        }
+
+        // Call scale on load and resize
+        window.addEventListener('resize', scalePreview);
+
+        function setDesign(name, el) {
+            currentDesign = name;
+            document.querySelectorAll('.design-option').forEach(e => e.classList.remove('active'));
+            el.classList.add('active');
+            updatePreview();
+        }
+
+        function formatDate(d) {
+            return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`;
+        }
+
+        function updatePreview() {
+            const org = document.getElementById('orgName').value;
+            const mob = document.getElementById('mobile').value;
+            const man = document.getElementById('manager').value;
+            const start = document.getElementById('startDate').value;
+            const [cols, rows] = document.getElementById('layoutSelector').value.split('-').map(Number);
+            
+            // Update Font
+            pdfContainer.style.setProperty('--selected-font', document.getElementById('fontSelector').value);
+
+            // Generate Grid
+            const grid = document.getElementById('ticketGrid');
+            grid.innerHTML = '';
+            grid.className = `grid-container col-${cols} rows-${rows} ${currentDesign}`;
+
+            let dateObj = start ? new Date(start) : new Date();
+
+            for (let i = 0; i < rows; i++) {
+                let dateStr = "";
+                if(start) {
+                    let next = new Date(dateObj);
+                    next.setDate(dateObj.getDate() + i);
+                    dateStr = formatDate(next);
+                }
+                let day = i < 7 ? fixedDays[i] : "";
+
+                for (let k = 0; k < cols; k++) {
+                    grid.innerHTML += `
+                        <div class="ticket">
+                            <div class="header">${org || "প্রতিষ্ঠানের নাম"}</div>
+                            <div class="row"><span class="label">নাম:</span><div class="value-line"></div></div>
+                            <div class="date-row">
+                                <div style="display:flex;align-items:center;flex:1"><span class="label">তাং:</span><div class="value-line" style="text-align:center">${dateStr}</div></div>
+                                <div style="margin-left:5px"><span class="day-box">${day}</span></div>
+                            </div>
+                            <div class="footer">যোগা: <b>${mob}</b> ${man ? '('+man+')' : ''}</div>
+                        </div>
+                    `;
+                }
+            }
+            // Trigger Scale Update
+            scalePreview();
+        }
+
+        // 2. PDF Generation Fixed (Fixes Issue #2 & #3)
+        function generatePDF() {
+            // Get Filename
+            let nameInput = document.getElementById('orgName').value.trim();
+            let fileName = nameInput ? nameInput + ".pdf" : "Receipt_Pro.pdf";
+
+            // Temporarily remove scale for clear print
+            const originalTransform = pdfContainer.style.transform;
+            pdfContainer.style.transform = "scale(1)"; 
+            
+            const btn = document.querySelector('.btn-download');
+            btn.innerHTML = 'তৈরি হচ্ছে...';
+
+            const opt = {
+                margin:       0,
+                filename:     fileName, // Fixed Issue #3
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { 
+                    scale: 2, // High quality
+                    useCORS: true,
+                    width: 794, // Force strict A4 width
+                    height: 1122, // Force strict A4 height
+                    scrollY: 0
+                },
+                jsPDF:        { unit: 'px', format: [794, 1123], orientation: 'portrait' } // Exact pixel match
+            };
+
+            html2pdf().set(opt).from(pdfContainer).save().then(() => {
+                // Restore preview
+                pdfContainer.style.transform = originalTransform;
+                btn.innerHTML = '<i class="fas fa-file-pdf"></i> ডাউনলোড পিডিএফ';
+            }).catch(err => {
+                alert("Error: " + err);
+                pdfContainer.style.transform = originalTransform;
+            });
+        }
+
+        // Init
+        window.onload = () => {
+            updatePreview();
+            scalePreview();
+        };
+
+    </script>
+</body>
+</html>
